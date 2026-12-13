@@ -1,0 +1,10 @@
+services:
+  - type: web
+    name: tabacchio
+    runtime: docker
+    plan: free
+    region: frankfurt
+    healthCheckPath: /api/health
+    envVars:
+      - key: DATABASE_URL
+        value: sqlite:///./tabacchio.db

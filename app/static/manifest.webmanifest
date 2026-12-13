@@ -1,0 +1,19 @@
+{
+  "name": "tabacchIO — Distributori Tabaccai H24",
+  "short_name": "tabacchIO",
+  "description": "Trova tabaccai e distributori automatici attivi con pagamento carta e contactless vicino a te.",
+  "start_url": "/",
+  "display": "standalone",
+  "orientation": "portrait",
+  "background_color": "#0f172a",
+  "theme_color": "#0f172a",
+  "lang": "it-IT",
+  "icons": [
+    {
+      "src": "/static/logo.svg",
+      "sizes": "any",
+      "type": "image/svg+xml",
+      "purpose": "any maskable"
+    }
+  ]
+}

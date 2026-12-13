@@ -1,0 +1,7 @@
+.venv/
+__pycache__/
+*.pyc
+.pytest_cache/
+tabacchio.db
+tabacchio.db-journal
+.env

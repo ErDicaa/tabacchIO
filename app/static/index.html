@@ -1,0 +1,338 @@
+<!DOCTYPE html>
+<html lang="it">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>tabacchIO — Distributori automatici tabaccai con carta in Italia</title>
+  <meta name="description" content="Trova tabaccai e distributori automatici attivi vicino a te, verifica se accettano carta o contactless e aggiorna lo stato con la community." />
+  <meta name="theme-color" content="#0f172a" />
+  <meta name="mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+  <meta name="apple-mobile-web-app-title" content="tabacchIO" />
+  <link rel="icon" type="image/svg+xml" href="/static/logo.svg" />
+  <link rel="manifest" href="/static/manifest.webmanifest" />
+
+  <!-- Tailwind CSS CDN -->
+  <script src="https://cdn.tailwindcss.com"></script>
+  <!-- Leaflet CSS -->
+  <link
+    rel="stylesheet"
+    href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css"
+    integrity="sha256-p4NxAoJBhIIN+hmNHrzRCf9tD/miZyoHS5obTRR9BMY="
+    crossorigin=""
+  />
+  <!-- Lucide Icons -->
+  <script src="https://unpkg.com/lucide@0.460.0/dist/umd/lucide.min.js"></script>
+  <!-- Custom Styles -->
+  <link rel="stylesheet" href="/static/styles.css" />
+</head>
+<body class="bg-slate-100 text-slate-900 overflow-hidden select-none">
+  <!-- Full-screen Map Container -->
+  <div id="map" class="fixed inset-0 z-0"></div>
+
+  <!-- Pick-on-map Banner (hidden by default) -->
+  <div id="pickModeBanner" class="hidden fixed top-24 left-1/2 -translate-x-1/2 z-[1000] bg-slate-900 text-white px-4 py-2.5 rounded-full shadow-2xl border border-emerald-400/50 flex items-center gap-3 text-sm font-medium">
+    <span class="w-2.5 h-2.5 rounded-full bg-emerald-400 animate-ping"></span>
+    <span>Tocca la mappa per posizionare la macchinetta</span>
+    <button id="cancelPickBtn" class="ml-1 text-slate-300 hover:text-white underline text-xs">Annulla</button>
+  </div>
+
+  <!-- Top Floating Search & Filter HUD -->
+  <header class="fixed top-3 left-3 right-3 z-[900] pointer-events-none flex flex-col items-center gap-2">
+    <div class="w-full max-w-2xl pointer-events-auto flex items-center gap-2 bg-white/95 backdrop-blur-md rounded-2xl shadow-lg border border-slate-200/80 px-3 py-2">
+      <!-- Brand -->
+      <div class="flex items-center gap-2.5 pr-3 border-r border-slate-200 shrink-0">
+        <img src="/static/logo.svg" alt="tabacchIO logo" class="w-9 h-9 rounded-xl shadow-md shadow-emerald-900/20" />
+        <div class="hidden sm:flex flex-col leading-none">
+          <span class="font-black text-slate-900 tracking-tight text-lg">tabacch<span class="bg-gradient-to-r from-emerald-500 to-teal-600 bg-clip-text text-transparent">IO</span></span>
+          <span class="text-[9px] font-bold uppercase tracking-widest text-slate-400 mt-0.5">H24 · Carta · Roma</span>
+        </div>
+      </div>
+
+      <!-- Search Input -->
+      <div class="relative flex-1">
+        <i data-lucide="search" class="w-4 h-4 text-slate-400 absolute left-2.5 top-1/2 -translate-y-1/2 pointer-events-none"></i>
+        <input
+          id="searchInput"
+          type="text"
+          autocomplete="off"
+          placeholder="Cerca città, via o tabaccheria..."
+          class="w-full pl-9 pr-3 py-1.5 text-sm bg-slate-100/80 hover:bg-slate-100 focus:bg-white rounded-xl border border-transparent focus:border-emerald-500 focus:outline-none transition"
+        />
+        <!-- Autocomplete Results -->
+        <div id="searchResults" class="hidden absolute left-0 right-0 top-full mt-2 bg-white rounded-xl shadow-xl border border-slate-200 overflow-hidden z-[1100] divide-y divide-slate-100"></div>
+      </div>
+
+      <!-- Locate Me Button -->
+      <button
+        id="locateBtn"
+        title="Vicino a me"
+        class="p-2 rounded-xl bg-slate-100 hover:bg-emerald-50 text-slate-700 hover:text-emerald-700 transition shrink-0"
+      >
+        <i data-lucide="locate-fixed" class="w-4 h-4"></i>
+      </button>
+    </div>
+
+    <!-- Quick Filter Chips -->
+    <div class="w-full max-w-2xl pointer-events-auto flex items-center gap-1.5 overflow-x-auto no-scrollbar pb-1 px-0.5">
+      <button data-filter="accepts_card" class="filter-chip">
+        <i data-lucide="credit-card" class="w-3.5 h-3.5"></i> Carta
+      </button>
+      <button data-filter="accepts_contactless" class="filter-chip">
+        <i data-lucide="nfc" class="w-3.5 h-3.5"></i> Contactless
+      </button>
+      <button data-filter="working_only" class="filter-chip">
+        <i data-lucide="check-circle-2" class="w-3.5 h-3.5"></i> Funzionante
+      </button>
+      <button data-filter="h24" class="filter-chip">
+        <i data-lucide="clock" class="w-3.5 h-3.5"></i> H24
+      </button>
+      <button data-filter="gives_change" class="filter-chip">
+        <i data-lucide="coins" class="w-3.5 h-3.5"></i> Dà resto
+      </button>
+      <button data-filter="has_iqos_terea" class="filter-chip">
+        IQOS / TEREA
+      </button>
+      <button data-filter="has_vape" class="filter-chip">
+        Svapo
+      </button>
+      <button data-filter="has_rolling_tobacco" class="filter-chip">
+        Cartine / Trinciato
+      </button>
+    </div>
+
+    <!-- Load OSM Tobacconists in Current Area Button -->
+    <button
+      id="loadOsmBtn"
+      class="pointer-events-auto flex items-center gap-2 bg-slate-900/90 hover:bg-slate-900 text-white text-xs font-semibold px-3.5 py-1.5 rounded-full shadow-md border border-slate-700/80 transition active:scale-95"
+    >
+      <i data-lucide="radar" class="w-3.5 h-3.5 text-emerald-400"></i>
+      <span id="loadOsmLabel">Carica tabaccai OSM in questa zona</span>
+    </button>
+  </header>
+
+  <!-- Map Style Switcher & Legend (Bottom-Left) -->
+  <div class="fixed bottom-5 left-3 z-[850] flex flex-col items-start gap-2">
+    <div class="inline-flex items-center bg-white/95 backdrop-blur-md rounded-xl shadow-lg border border-slate-200/90 p-1 text-xs font-bold">
+      <button id="mapStyleStreets" type="button" class="px-2.5 py-1 rounded-lg bg-slate-900 text-white transition">
+        Strade
+      </button>
+      <button id="mapStyleSatellite" type="button" class="px-2.5 py-1 rounded-lg text-slate-600 hover:text-slate-900 transition">
+        Satellite
+      </button>
+    </div>
+
+    <div class="bg-white/95 backdrop-blur-md rounded-2xl shadow-lg border border-slate-200/80 px-3 py-2 text-[11px] text-slate-700 hidden sm:flex items-center gap-3">
+      <span class="flex items-center gap-1.5"><span class="w-2.5 h-2.5 rounded-full bg-emerald-500"></span>Attiva + Carta</span>
+      <span class="flex items-center gap-1.5"><span class="w-2.5 h-2.5 rounded-full bg-sky-500"></span>Solo contanti</span>
+      <span class="flex items-center gap-1.5"><span class="w-2.5 h-2.5 rounded-full bg-amber-500"></span>POS guasto</span>
+      <span class="flex items-center gap-1.5"><span class="w-2.5 h-2.5 rounded-full bg-rose-500"></span>Spenta/Guasta</span>
+      <span class="flex items-center gap-1.5"><span class="w-2.5 h-2.5 rounded-full bg-slate-400"></span>OSM non mappata</span>
+    </div>
+  </div>
+
+  <!-- Floating Action Button: Add Machine -->
+  <button
+    id="addMachineFab"
+    class="fixed bottom-5 right-4 z-[850] flex items-center gap-2 bg-emerald-600 hover:bg-emerald-700 text-white font-bold text-sm px-4 py-3 rounded-2xl shadow-xl shadow-emerald-900/30 transition active:scale-95"
+  >
+    <i data-lucide="plus" class="w-5 h-5"></i>
+    <span>Segnala macchinetta</span>
+  </button>
+
+  <!-- Detail Sheet / Drawer (Bottom sheet on mobile, left panel on desktop) -->
+  <aside
+    id="detailPanel"
+    class="fixed z-[950] bottom-0 left-0 right-0 sm:top-28 sm:bottom-5 sm:left-3 sm:right-auto sm:w-[400px] bg-white rounded-t-3xl sm:rounded-3xl shadow-2xl border border-slate-200/90 transform translate-y-full sm:-translate-x-[120%] sm:translate-y-0 transition-transform duration-300 ease-out max-h-[82vh] sm:max-h-none flex flex-col overflow-hidden"
+  >
+    <!-- Mobile drag handle -->
+    <div class="sm:hidden flex justify-center pt-2.5 pb-1">
+      <div class="w-10 h-1 rounded-full bg-slate-300"></div>
+    </div>
+
+    <div id="detailContent" class="p-4 sm:p-5 overflow-y-auto flex-1 select-text">
+      <!-- Populated dynamically by app.js -->
+    </div>
+  </aside>
+
+  <!-- Add / Edit Machine Modal -->
+  <div id="machineModal" class="hidden fixed inset-0 z-[1200] bg-slate-950/60 backdrop-blur-sm flex items-end sm:items-center justify-center p-0 sm:p-4">
+    <div class="bg-white w-full sm:max-w-lg rounded-t-3xl sm:rounded-3xl shadow-2xl max-h-[90vh] flex flex-col overflow-hidden animate-slide-up">
+      <div class="flex items-center justify-between px-5 py-4 border-b border-slate-100">
+        <div>
+          <h2 id="modalTitle" class="text-lg font-extrabold text-slate-900">Segnala una macchinetta</h2>
+          <p id="modalSubtitle" class="text-xs text-slate-500">Aiuta la community in meno di 30 secondi</p>
+        </div>
+        <button id="closeModalBtn" class="p-2 rounded-xl hover:bg-slate-100 text-slate-500">
+          <i data-lucide="x" class="w-5 h-5"></i>
+        </button>
+      </div>
+
+      <form id="machineForm" class="p-5 overflow-y-auto space-y-4 select-text">
+        <input type="hidden" id="formMachineId" />
+        <input type="hidden" id="formOsmId" />
+        <input type="hidden" id="formLat" />
+        <input type="hidden" id="formLng" />
+        <!-- Honeypot anti-spam -->
+        <input type="text" id="formWebsite" name="website" class="hidden" tabindex="-1" autocomplete="off" />
+
+        <!-- Position Summary, Mini Street Map & Street View -->
+        <div id="locationPickerRow" class="bg-slate-50 border border-slate-200 rounded-2xl p-3 space-y-2.5">
+          <div class="flex items-center justify-between gap-2">
+            <div class="text-xs">
+              <div class="font-bold text-slate-800 flex items-center gap-1.5">
+                <i data-lucide="map-pin" class="w-3.5 h-3.5 text-emerald-600"></i>
+                Posizione sulla strada
+              </div>
+              <div id="coordsLabel" class="text-slate-500 mt-0.5">Inserisci la via o scegli sulla mappa</div>
+            </div>
+            <div class="flex items-center gap-1.5 shrink-0">
+              <button type="button" id="pickOnMapBtn" class="px-2.5 py-1.5 rounded-xl bg-slate-900 text-white text-xs font-semibold hover:bg-slate-800">
+                Mappa
+              </button>
+              <button type="button" id="useMyGpsBtn" class="px-2.5 py-1.5 rounded-xl bg-emerald-100 text-emerald-800 text-xs font-semibold hover:bg-emerald-200">
+                GPS
+              </button>
+            </div>
+          </div>
+
+          <!-- Mini-map preview with draggable road-snapped pin -->
+          <div id="miniMap" class="w-full h-36 rounded-xl overflow-hidden border border-slate-200 bg-slate-200"></div>
+
+          <div class="flex items-center justify-between gap-2 text-[11px]">
+            <span class="text-slate-500">Trascina il pin per affinarlo esattamente sul marciapiede</span>
+            <a id="modalStreetViewLink" href="#" target="_blank" rel="noopener noreferrer" class="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-sky-600 hover:bg-sky-700 text-white font-bold shrink-0 transition">
+              <i data-lucide="eye" class="w-3.5 h-3.5"></i> Street View
+            </a>
+          </div>
+        </div>
+
+        <!-- Name & Address -->
+        <div class="grid grid-cols-1 gap-3">
+          <div>
+            <label class="block text-xs font-bold text-slate-700 mb-1">Nome tabaccheria *</label>
+            <input id="formName" required minlength="2" maxlength="160" placeholder="es. Tabaccheria Rossi n. 12" class="w-full px-3 py-2 text-sm rounded-xl border border-slate-200 focus:border-emerald-500 focus:outline-none" />
+          </div>
+          <div class="grid grid-cols-1 sm:grid-cols-3 gap-2">
+            <div class="sm:col-span-2">
+              <label class="block text-xs font-bold text-slate-700 mb-1">Via e numero civico *</label>
+              <div class="flex gap-1.5">
+                <input id="formAddress" required minlength="3" maxlength="240" placeholder="es. Via Tuscolana 420" class="flex-1 px-3 py-2 text-sm rounded-xl border border-slate-200 focus:border-emerald-500 focus:outline-none" />
+                <button type="button" id="snapAddressBtn" title="Posiziona sulla strada corretta" class="px-3 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold shrink-0 transition">
+                  Aggancia via
+                </button>
+              </div>
+            </div>
+            <div>
+              <label class="block text-xs font-bold text-slate-700 mb-1">Città</label>
+              <input id="formCity" value="Roma" maxlength="100" placeholder="es. Roma" class="w-full px-3 py-2 text-sm rounded-xl border border-slate-200 focus:border-emerald-500 focus:outline-none" />
+            </div>
+          </div>
+        </div>
+
+        <!-- Status -->
+        <div>
+          <label class="block text-xs font-bold text-slate-700 mb-1.5">Stato attuale della macchinetta</label>
+          <div class="grid grid-cols-3 gap-2">
+            <label class="cursor-pointer">
+              <input type="radio" name="status" value="WORKING" checked class="peer sr-only" />
+              <div class="text-center py-2 px-2 rounded-xl border border-slate-200 text-xs font-semibold peer-checked:bg-emerald-50 peer-checked:border-emerald-500 peer-checked:text-emerald-800">
+                Funzionante
+              </div>
+            </label>
+            <label class="cursor-pointer">
+              <input type="radio" name="status" value="POS_DOWN" class="peer sr-only" />
+              <div class="text-center py-2 px-2 rounded-xl border border-slate-200 text-xs font-semibold peer-checked:bg-amber-50 peer-checked:border-amber-500 peer-checked:text-amber-800">
+                POS guasto
+              </div>
+            </label>
+            <label class="cursor-pointer">
+              <input type="radio" name="status" value="OUT_OF_ORDER" class="peer sr-only" />
+              <div class="text-center py-2 px-2 rounded-xl border border-slate-200 text-xs font-semibold peer-checked:bg-rose-50 peer-checked:border-rose-500 peer-checked:text-rose-800">
+                Spenta/Guasta
+              </div>
+            </label>
+          </div>
+        </div>
+
+        <!-- Payments -->
+        <div>
+          <label class="block text-xs font-bold text-slate-700 mb-1.5">Pagamenti accettati</label>
+          <div class="flex flex-wrap gap-2">
+            <label class="toggle-pill"><input type="checkbox" id="formCard" /> <span>Carta / Bancomat</span></label>
+            <label class="toggle-pill"><input type="checkbox" id="formContactless" /> <span>Contactless / Apple-Google Pay</span></label>
+            <label class="toggle-pill"><input type="checkbox" id="formCash" checked /> <span>Contanti</span></label>
+          </div>
+        </div>
+
+        <!-- Gives Change & Hours -->
+        <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+          <div>
+            <label class="block text-xs font-bold text-slate-700 mb-1">Dà il resto?</label>
+            <select id="formGivesChange" class="w-full px-3 py-2 text-sm rounded-xl border border-slate-200 bg-white focus:border-emerald-500 focus:outline-none">
+              <option value="unknown">Non so</option>
+              <option value="true">Sì, dà il resto</option>
+              <option value="false">No, non dà resto</option>
+            </select>
+          </div>
+          <div>
+            <label class="block text-xs font-bold text-slate-700 mb-1">Orario macchinetta</label>
+            <select id="formHoursMode" class="w-full px-3 py-2 text-sm rounded-xl border border-slate-200 bg-white focus:border-emerald-500 focus:outline-none">
+              <option value="H24">Attiva H24</option>
+              <option value="AFTER_HOURS">Solo a negozio chiuso</option>
+              <option value="UNKNOWN">Non so</option>
+            </select>
+          </div>
+        </div>
+
+        <!-- Document Readers -->
+        <div>
+          <label class="block text-xs font-bold text-slate-700 mb-1.5">Lettore documenti</label>
+          <div class="flex flex-wrap gap-2">
+            <label class="toggle-pill"><input type="checkbox" id="formHealthCard" checked /> <span>Tessera Sanitaria</span></label>
+            <label class="toggle-pill"><input type="checkbox" id="formCie" /> <span>CIE (Carta Identità Elettronica)</span></label>
+          </div>
+        </div>
+
+        <!-- Products -->
+        <div>
+          <label class="block text-xs font-bold text-slate-700 mb-1.5">Prodotti disponibili</label>
+          <div class="flex flex-wrap gap-2">
+            <label class="toggle-pill"><input type="checkbox" id="formCigarettes" checked /> <span>Sigarette</span></label>
+            <label class="toggle-pill"><input type="checkbox" id="formIqos" /> <span>IQOS / TEREA / HEETS</span></label>
+            <label class="toggle-pill"><input type="checkbox" id="formVape" /> <span>Svapo / Usa e getta</span></label>
+            <label class="toggle-pill"><input type="checkbox" id="formRolling" /> <span>Trinciato & Cartine</span></label>
+            <label class="toggle-pill"><input type="checkbox" id="formServices" /> <span>Ricariche / Servizi</span></label>
+          </div>
+        </div>
+
+        <!-- Notes -->
+        <div>
+          <label class="block text-xs font-bold text-slate-700 mb-1">Note utili (opzionale)</label>
+          <textarea id="formNotes" rows="2" maxlength="500" placeholder="es. Accetta solo banconote da 5 e 10€, POS contactless molto veloce..." class="w-full px-3 py-2 text-sm rounded-xl border border-slate-200 focus:border-emerald-500 focus:outline-none resize-none"></textarea>
+        </div>
+
+        <button
+          type="submit"
+          id="submitMachineBtn"
+          class="w-full py-3 rounded-2xl bg-emerald-600 hover:bg-emerald-700 text-white font-bold text-sm shadow-lg shadow-emerald-600/20 transition"
+        >
+          Salva macchinetta
+        </button>
+      </form>
+    </div>
+  </div>
+
+  <!-- Toast Container -->
+  <div id="toastContainer" class="fixed bottom-20 left-1/2 -translate-x-1/2 z-[1300] flex flex-col items-center gap-2 pointer-events-none"></div>
+
+  <!-- Leaflet JS -->
+  <script
+    src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"
+    integrity="sha256-20nQCchB9co0qIjJZRGuk2/Z9VM+kNiyxNV1lvTlZBo="
+    crossorigin=""
+  ></script>
+  <script src="/static/app.js"></script>
+</body>
+</html>

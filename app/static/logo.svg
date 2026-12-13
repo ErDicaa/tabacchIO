@@ -1,0 +1,21 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" fill="none">
+  <defs>
+    <linearGradient id="bgGrad" x1="6" y1="4" x2="58" y2="60" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#0f172a"/>
+      <stop offset="100%" stop-color="#1e293b"/>
+    </linearGradient>
+    <linearGradient id="accentGrad" x1="14" y1="12" x2="52" y2="54" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#34d399"/>
+      <stop offset="100%" stop-color="#059669"/>
+    </linearGradient>
+  </defs>
+  <!-- Rounded badge with subtle map-pin silhouette -->
+  <rect x="3" y="3" width="58" height="58" rx="16" fill="url(#bgGrad)" stroke="#10b981" stroke-opacity="0.35" stroke-width="2"/>
+  <!-- Iconic Italian Tabacchi T -->
+  <path d="M16 17H44V24.5H33.8V48H26.2V24.5H16V17Z" fill="url(#accentGrad)"/>
+  <!-- Contactless / NFC card waves on top-right -->
+  <path d="M44.5 29.5C47 31.8 47 35.8 44.5 38.1" stroke="#6ee7b7" stroke-width="2.6" stroke-linecap="round"/>
+  <path d="M48.8 26.2C53 30.3 53 37.3 48.8 41.4" stroke="#34d399" stroke-width="2.6" stroke-linecap="round" stroke-opacity="0.85"/>
+  <!-- Small live location dot -->
+  <circle cx="30" cy="52.5" r="3" fill="#34d399"/>
+</svg>
